@@ -59,7 +59,57 @@ class CacheLRU(Cache):
 
     def __init__(self, capacidade, escrita="write-back"):
         super().__init__(capacidade, escrita)
-        raise NotImplementedError("TODO (M1): implementar a cache LRU")
+        self.blocos = []
+        self.sujo = set()
+
+    def _abrir_espaco(self):
+        expulsos = []
+        if len(self.blocos) >= self.capacidade:
+            vitima = self.blocos.pop(0)
+            if vitima in self.sujo:
+                self.sujo.remove(vitima)
+                expulsos.append(vitima)
+        return expulsos
+
+    def ler(self, bloco):
+        if bloco in self.blocos:
+            self.blocos.remove(bloco)
+            self.blocos.append(bloco)
+            return True
+        return False
+
+    def inserir(self, bloco):
+        if bloco in self.blocos:
+            self.blocos.remove(bloco)
+            self.blocos.append(bloco)
+            return []
+        expulsos = self._abrir_espaco()
+        self.blocos.append(bloco)
+        return expulsos
+
+    def escrever(self, bloco):
+        expulsos = []
+        if bloco in self.blocos:
+            self.blocos.remove(bloco)
+        else:
+            expulsos = self._abrir_espaco()
+        self.blocos.append(bloco)
+
+        if self.escrita == "write-through":
+            return [bloco] + expulsos
+        self.sujo.add(bloco)
+        return expulsos
+
+    def sincronizar(self):
+        gravar = []
+        for bloco in self.blocos:
+            if bloco in self.sujo:
+                gravar.append(bloco)
+        self.sujo = set()
+        return gravar
+
+    def sujos(self):
+        return len(self.sujo)
 
 
 class CacheFIFO(Cache):
@@ -67,7 +117,51 @@ class CacheFIFO(Cache):
 
     def __init__(self, capacidade, escrita="write-back"):
         super().__init__(capacidade, escrita)
-        raise NotImplementedError("TODO (M1): implementar a cache FIFO")
+        self.blocos = []
+        self.sujo = set()
+
+    def _abrir_espaco(self):
+        expulsos = []
+        if len(self.blocos) >= self.capacidade:
+            vitima = self.blocos.pop(0)
+            if vitima in self.sujo:
+                self.sujo.remove(vitima)
+                expulsos.append(vitima)
+        return expulsos
+
+    def ler(self, bloco):
+        if bloco in self.blocos:
+            return True
+        return False
+
+    def inserir(self, bloco):
+        if bloco in self.blocos:
+            return []
+        expulsos = self._abrir_espaco()
+        self.blocos.append(bloco)
+        return expulsos
+
+    def escrever(self, bloco):
+        expulsos = []
+        if bloco not in self.blocos:
+            expulsos = self._abrir_espaco()
+            self.blocos.append(bloco)
+
+        if self.escrita == "write-through":
+            return [bloco] + expulsos
+        self.sujo.add(bloco)
+        return expulsos
+
+    def sincronizar(self):
+        gravar = []
+        for bloco in self.blocos:
+            if bloco in self.sujo:
+                gravar.append(bloco)
+        self.sujo = set()
+        return gravar
+
+    def sujos(self):
+        return len(self.sujo)
 
 
 CACHES = {"LRU": CacheLRU, "FIFO": CacheFIFO}
