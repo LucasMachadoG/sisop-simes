@@ -54,8 +54,20 @@ class SSTF(Escalonador):
     nome = "SSTF"
 
     def escolher(self, fila, cabeca, direcao, agora, max_cilindro):
-        raise NotImplementedError("TODO (núcleo N2): implementar o SSTF")
+        melhor = 0
+        for i, r in enumerate(fila):
+            if abs(r.cilindro - cabeca) < abs(fila[melhor].cilindro - cabeca):
+                melhor = i
 
+        alvo = fila[melhor].cilindro
+        if alvo > cabeca:
+            nova_direcao = +1
+        elif alvo < cabeca:
+            nova_direcao = -1
+        else:
+            nova_direcao = direcao
+
+        return melhor, nova_direcao, []
 
 class SCAN(Escalonador):
     """
@@ -67,8 +79,30 @@ class SCAN(Escalonador):
     nome = "SCAN"
 
     def escolher(self, fila, cabeca, direcao, agora, max_cilindro):
-        raise NotImplementedError("TODO (núcleo N2): implementar o SCAN")
+        melhor = -1
+        for i, r in enumerate(fila):
+            if (r.cilindro - cabeca) * direcao >= 0:
+                if melhor == -1 or abs(r.cilindro - cabeca) < abs(fila[melhor].cilindro - cabeca):
+                    melhor = i
 
+        if melhor != -1:
+            return melhor, direcao, []
+
+        if direcao == +1:
+            borda = max_cilindro
+        else:
+            borda = 0
+
+        passar_por = []
+        if cabeca != borda:
+            passar_por = [borda]
+
+        melhor = 0
+        for i, r in enumerate(fila):
+            if abs(r.cilindro - borda) < abs(fila[melhor].cilindro - borda):
+                melhor = i
+
+        return melhor, -direcao, passar_por
 
 # ------------------------------------------------------------------ módulo M2
 class CSCAN(Escalonador):

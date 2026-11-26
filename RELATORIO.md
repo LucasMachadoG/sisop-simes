@@ -1,8 +1,8 @@
 # Relatório — SimES: simulador de E/S e de sistema de arquivos
 
-**Integrantes:** [nome completo de TODOS os integrantes, separados por vírgula]
+**Integrantes:** Lucas Gaelzer Machado, Stefan Augusto Reiznautt Chagas
 
-**Repositório:** [https://github.com/usuario/repositorio — o repositório público do grupo]
+**Repositório:** https://github.com/LucasMachadoG/sisop-simes
 
 <!--
 INSTRUÇÕES DO MODELO (apaguem este bloco antes de entregar)

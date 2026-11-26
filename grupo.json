@@ -1,9 +1,10 @@
 {
   "integrantes": [
-    {"nome": "Nome Completo do Integrante 1"}
+    {"nome": "Lucas Gaelzer Machado"},
+    {"nome": "Stefan Augusto Reiznautt Chagas"}
   ],
-  "repositorio": "https://github.com/usuario/nome-do-repositorio",
-  "modulos": [],
+  "repositorio": "https://github.com/LucasMachadoG/sisop-simes",
+  "modulos": ["M1"],
   "integracao": false,
   "bonus_flash": false,
   "observacoes": ""
