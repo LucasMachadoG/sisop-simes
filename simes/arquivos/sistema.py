@@ -157,36 +157,184 @@ class SistemaArquivos:
         return None
 
     # ============================================================ TODO — núcleo (N3)
+    def _resolver_pai(self, caminho):
+        partes = self._dividir(caminho)
+        if len(partes) == 0:
+            raise ErroSA("EINVAL", "operação inválida sobre a raiz")
+        nome = partes[-1]
+        caminho_pai = "/" + "/".join(partes[:-1])
+
+        pai = self.resolver(caminho_pai)
+        if pai.tipo != "diretorio":
+            raise ErroSA("ENOTDIR", caminho_pai)
+        self._ler_diretorio(pai)
+
+        return pai, nome
+
     def resolver(self, caminho, seguir_simbolico=True):
         """Devolve o FCB do caminho absoluto, lendo os diretórios do caminho (ver regras).
         Erros: ENOENT, ENOTDIR. Com o M4: segue links simbólicos (inclusive no meio do
         caminho; o último componente só se seguir_simbolico=True); ELOOP depois de
         MAX_LINKS_SIMBOLICOS links."""
-        raise NotImplementedError("TODO (núcleo N3): resolver")
+        partes = self._dividir(caminho)
+        atual = self.raiz
+        for nome in partes:
+            if atual.tipo != "diretorio":
+                raise ErroSA("ENOTDIR", caminho)
+            self._ler_diretorio(atual)
+            if nome not in atual.entradas:
+                raise ErroSA("ENOENT", caminho)
+            atual = self.fcbs[atual.entradas[nome]]
+
+        return atual
 
     def mkdir(self, processo, caminho):
-        raise NotImplementedError("TODO (núcleo N3): mkdir")
+        pai, nome = self._resolver_pai(caminho)
+        if nome in pai.entradas:
+            raise ErroSA("EEXIST", caminho)
+
+        novo = self._novo_fcb(nome, "diretorio", pai.id, processo)
+        extras = self.alocador.alocar(novo, 1)
+        if extras:
+            self._aplicar(extras)
+
+        pai.entradas[nome] = novo.id
+
+        self._gravar_diretorio(novo)
+        self._gravar_diretorio(pai)
 
     def create(self, processo, caminho, tamanho):
-        raise NotImplementedError("TODO (núcleo N3): create")
+        if tamanho < 0:
+            raise ErroSA("EINVAL", "tamanho negativo")
+        pai, nome = self._resolver_pai(caminho)
+        if nome in pai.entradas:
+            raise ErroSA("EEXIST", caminho)
+
+        novo = self._novo_fcb(nome, "arquivo", pai.id, processo)
+        novo.tamanho = tamanho
+        extras = self.alocador.alocar(novo, self._blocos_necessarios(tamanho))
+        if extras:
+            self._aplicar(extras)
+
+        pai.entradas[nome] = novo.id
+
+        self._gravar_diretorio(pai)
 
     def open(self, processo, caminho, modo, handle):
-        raise NotImplementedError("TODO (núcleo N3): open")
+        if modo not in ("r", "w", "rw", "a"):
+            raise ErroSA("EINVAL", "modo inválido: %s" % modo)
+
+        fcb = self.resolver(caminho)
+        if fcb.tipo == "diretorio":
+            raise ErroSA("EISDIR", caminho)
+        self._verificar_permissao(processo, fcb, modo)
+
+        if fcb.id not in self.tabela_global:
+            self.tabela_global[fcb.id] = EntradaGlobal(fcb.id)
+        self.tabela_global[fcb.id].contador += 1
+
+        if processo not in self.tabelas_processo:
+            self.tabelas_processo[processo] = {}
+
+        self.tabelas_processo[processo][handle] = EntradaProcesso(fcb.id, modo)
 
     def read(self, processo, handle, n):
-        raise NotImplementedError("TODO (núcleo N3): read")
+        entrada = self._entrada(processo, handle)
+        if "r" not in entrada.modo:
+            raise ErroSA("EBADF", "handle %s não foi aberto para leitura" % handle)
+        if n < 0:
+            raise ErroSA("EINVAL", "n negativo")
+
+        fcb = self.fcbs[entrada.fcb_id]
+        self._verificar_trava(processo, fcb)
+
+        inicio = entrada.posicao
+        fim = inicio + n
+        if fim > fcb.tamanho:
+            fim = fcb.tamanho
+        if fim <= inicio:
+            return 0
+
+        blocos = self._blocos_do_intervalo(fcb, inicio, fim)
+        self._ler(blocos)
+        entrada.posicao = fim
+
+        return fim - inicio
 
     def write(self, processo, handle, n):
-        raise NotImplementedError("TODO (núcleo N3): write")
+        entrada = self._entrada(processo, handle)
+        if entrada.modo not in ("w", "rw", "a"):
+            raise ErroSA("EBADF", "handle %s não foi aberto para escrita" % handle)
+        if n < 0:
+            raise ErroSA("EINVAL", "n negativo")
+
+        fcb = self.fcbs[entrada.fcb_id]
+        self._verificar_trava(processo, fcb)
+
+        if entrada.modo == "a":
+            entrada.posicao = fcb.tamanho
+        if n == 0:
+            return 0
+
+        inicio = entrada.posicao
+        fim = inicio + n
+
+        faltam = self._blocos_necessarios(fim) - len(fcb.blocos)
+        if faltam > 0:
+            extras = self.alocador.estender(fcb, faltam)
+            if extras:
+                self._aplicar(extras)
+
+        blocos = self._blocos_do_intervalo(fcb, inicio, fim)
+        self._escrever(blocos)
+
+        entrada.posicao = fim
+        if fim > fcb.tamanho:
+            fcb.tamanho = fim
+        fcb.modificado_ms = self.agora_ms
+        fcb.sujo = True
+
+        return n
 
     def seek(self, processo, handle, posicao):
-        raise NotImplementedError("TODO (núcleo N3): seek")
+        entrada = self._entrada(processo, handle)
+        if posicao < 0:
+            raise ErroSA("EINVAL", "posição negativa")
+        
+        entrada.posicao = posicao
 
     def close(self, processo, handle):
-        raise NotImplementedError("TODO (núcleo N3): close")
+        entrada = self._entrada(processo, handle)
+        fcb = self.fcbs[entrada.fcb_id]
+
+        if fcb.sujo:
+            self._gravar_diretorio(self.fcbs[fcb.pai])
+            fcb.sujo = False
+
+        del self.tabelas_processo[processo][handle]
+
+        entrada_global = self.tabela_global[fcb.id]
+        entrada_global.contador -= 1
+        if entrada_global.contador == 0:
+            del self.tabela_global[fcb.id]
+            if fcb.links == 0:
+                self._liberar_arquivo(fcb)
 
     def unlink(self, processo, caminho):
-        raise NotImplementedError("TODO (núcleo N3): unlink")
+        pai, nome = self._resolver_pai(caminho)
+        if nome not in pai.entradas:
+            raise ErroSA("ENOENT", caminho)
+
+        fcb = self.fcbs[pai.entradas[nome]]
+        if fcb.tipo == "diretorio":
+            raise ErroSA("EISDIR", caminho)
+
+        del pai.entradas[nome]
+        fcb.links -= 1
+        self._gravar_diretorio(pai)
+
+        if fcb.links == 0 and fcb.id not in self.tabela_global:
+            self._liberar_arquivo(fcb)
 
     # ======================================================== TODO — módulo M4
     def link(self, processo, existente, novo):
