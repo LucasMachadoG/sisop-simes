@@ -219,7 +219,7 @@ Sem cache: resposta média de 3.500 ms (o disco satura) e 1.045 escritas física
 **Análise:**
 - **(a) Capacidade:** o acerto sobe rápido até 512 blocos e estabiliza em 67,0% a partir de 1.024. A carga toca 992 blocos distintos, então com 1.024 cabe tudo e só sobram as faltas compulsórias (a primeira leitura de cada bloco). O teto de 67% não é limitação das políticas, e sim da carga.
 - **(b) LRU × FIFO:** a LRU ganhou em todas as capacidades abaixo do conjunto de trabalho (6,5 pontos com 64 blocos, 4,1 com 512), e as duas empataram quando tudo cabe. A FIFO expulsa os blocos mais populares só por serem antigos, mesmo que tenham acabado de ser usados. Na LRU, esses blocos se mantêm no fim da lista. Confirmado.
-- **(c) Escrita:** o write-through grava todas as 1.045 escritas. O write-back grava 715 com cache pequena e 541 a partir de 256 blocos (−48%), porque reescritas do mesmo bloco antes da sincronização viram uma gravação só. Em compensação, a queda de energia levou até 55 blocos que só existiam na cache. Confirmado.
+- **(c) Escrita:** o write-through grava todas as 1.045 escritas. O write-back grava 715 com 64 blocos, 543 com 256 e 541 a partir de 512 (−48%), porque reescritas do mesmo bloco antes da sincronização viram uma gravação só. Em compensação, a queda de energia levou até 55 blocos que só existiam na cache. Confirmado.
 - **(d) Tempo de resposta:** só se confirmou com cache pequena. Com 64 blocos, o write-through ainda está perto de saturar o disco (faltas + todas as escritas), e o write-back alivia isso (23,4 × 74,7 ms). A partir de 256 blocos, porém, o write-back foi **pior** (47,6 × 22,0 ms). A sincronização periódica despeja de uma vez todos os blocos sujos acumulados em 5 s, e, com FCFS, as leituras que chegam logo depois esperam a rajada de gravações terminar. O write-through espalha as escritas ao longo do tempo. A hipótese (d) não considerou o efeito da rajada de sincronização.
 
 **Veredito:** PARCIALMENTE CONFIRMADA
@@ -269,3 +269,6 @@ Sem cache: resposta média de 3.500 ms (o disco satura) e 1.045 escritas física
 |---|---|---|
 | Claude (Anthropic) | Tirar dúvidas sobre os algoritmos e a lógica, corrigir a lógica quando necessário e rodar os testes | `simes/es/escalonadores.py`, `simes/es/cpu.py`, `simes/arquivos/sistema.py`, `simes/es/cache.py` |
 | Claude (Anthropic) | Conferir as implementações contra as regras do enunciado e encontrar erros no texto do relatório. | `RELATORIO.md` (seções 0 a 7) |
+| Claude (Anthropic) | Escrever código pronto: a classe `SSTF` e o custo de CPU por polling e por interrupção | `simes/es/escalonadores.py` (classe `SSTF`), `simes/es/cpu.py` |
+| Claude (Anthropic) | Configurar o repositório Git e fazer os commits e pushes do código; preencher os dados do grupo e o cabeçalho do relatório; remover as seções fora do escopo | `grupo.json`, `RELATORIO.md` (cabeçalho e seção 3), repositório |
+| Claude (Anthropic) | Rodar os experimentos e resumir os resultados de X1 a X6 | `resultados/`, `RELATORIO.md` (seção 3) |
