@@ -269,6 +269,5 @@ Sem cache: resposta média de 3.500 ms (o disco satura) e 1.045 escritas física
 |---|---|---|
 | Claude (Anthropic) | Tirar dúvidas sobre os algoritmos e a lógica, corrigir a lógica quando necessário e rodar os testes | `simes/es/escalonadores.py`, `simes/es/cpu.py`, `simes/arquivos/sistema.py`, `simes/es/cache.py` |
 | Claude (Anthropic) | Conferir as implementações contra as regras do enunciado e encontrar erros no texto do relatório. | `RELATORIO.md` (seções 0 a 7) |
-| Claude (Anthropic) | Escrever código pronto: a classe `SSTF` e o custo de CPU por polling e por interrupção | `simes/es/escalonadores.py` (classe `SSTF`), `simes/es/cpu.py` |
 | Claude (Anthropic) | Configurar o repositório Git e fazer os commits e pushes do código; preencher os dados do grupo e o cabeçalho do relatório; remover as seções fora do escopo | `grupo.json`, `RELATORIO.md` (cabeçalho e seção 3), repositório |
 | Claude (Anthropic) | Rodar os experimentos e resumir os resultados de X1 a X6 | `resultados/`, `RELATORIO.md` (seção 3) |
